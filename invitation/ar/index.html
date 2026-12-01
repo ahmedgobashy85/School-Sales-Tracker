@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="كان يا ما كان… كمال وأمنية يتشرفان بدعوتكم لحضور حفل زفافهما، الخميس ٢٨ يناير ٢٠٢٧، الساعة ٨ مساءً، قاعة السرايا الملكية.">
+<meta name="description" content="كمال وأمنية يتشرفان بدعوتكم لحضور حفل زفافهما، الخميس ٢٨ يناير ٢٠٢٧، الساعة ٨ مساءً، قاعة السرايا الملكية.">
 <meta property="og:title" content="دعوة زفاف كمال وأمنية">
 <meta property="og:description" content="الخميس ٢٨ يناير ٢٠٢٧ · ٨ مساءً · قاعة السرايا الملكية، صلاح سالم">
 <meta name="theme-color" content="#1b1240">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;500&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Great+Vibes&family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Reem+Kufi:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;500&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Great+Vibes&family=Amiri:wght@400;700&family=Amiri+Quran&family=Aref+Ruqaa:wght@400;700&family=Reem+Kufi:wght@400;500&display=swap">
 <style>
 /* Layout: a one-screen storybook stage. Twilight sky + castle behind, a gilded arch frame, parchment cards hanging from a star on a golden thread. */
 :root {
@@ -249,6 +249,11 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
 body { font-size: 18px; line-height: 1.7; }
 .once-upon::first-letter { float: none; font-size: 1em; margin: 0; font-family: inherit; color: inherit; line-height: inherit; }
 .once-upon, .lead, .sub, .closing p { line-height: 1.8; }
+.verse { font-family: "Amiri Quran", "Amiri", serif; font-size: 1.12rem; line-height: 2.2; color: var(--ink); margin: 0 auto; max-width: 28ch; }
+.verse-ref { display: block; margin-top: 2px; font-family: var(--f-body); font-size: .8rem; color: var(--ink-soft); }
+.cover-text .once { font-family: "Amiri Quran", "Amiri", serif; font-size: 1.1rem; color: var(--gold-hi); }
+.closing .verse { color: var(--on-sky); font-size: 1.15rem; max-width: 34ch; }
+.closing .verse-ref { color: var(--on-sky-soft); }
 .names { font-size: 2.6rem; line-height: 1.35; margin: 8px 0 4px; }
 .names .amp { font-size: .55em; margin: 0; }
 .cover-text h1 { font-size: 2.8rem; line-height: 1.3; }
@@ -348,7 +353,7 @@ body { font-size: 18px; line-height: 1.7; }
   <div class="door door-r"><svg class="vines" viewBox="0 0 200 640" preserveAspectRatio="xMidYMid slice"><g></g></svg><div class="inlay"></div><div class="band" style="right:0"></div></div>
   <div class="cover-text">
     <svg class="crown" viewBox="0 0 46 30" fill="currentColor"><path d="M3 26 0 6l11 9 12-15 12 15 11-9-3 20Z"/><rect x="3" y="27" width="40" height="3" rx="1"/></svg>
-    <p class="once">كان يا ما كان…</p>
+    <p class="once">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
     <h1 id="coverNames"></h1>
     <div class="when" id="coverWhen"></div>
   </div>
@@ -452,7 +457,7 @@ const SCENES = [
   { id: "invitation", label: "الدعوة", html: `
     <p class="eyebrow reveal">دعوة زفاف</p>
     <div class="hang"><div class="seal"><b>${mono}</b></div><div class="card">${corners}
-      <p class="once-upon">كان يا ما كان، التقى قلبان، واليوم تُفتح أجمل صفحة في حكايتهما.</p>
+      <p class="verse">﴿ وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً ﴾<span class="verse-ref">سورة الروم، الآية ٢١</span></p>
       <div class="rule"><span>✦</span></div>
       <div class="k-small">بمشاركة عائلتيهما</div>
       <h1 class="names">${esc(C.groom)}<span class="amp">و</span>${esc(C.bride)}</h1>
@@ -500,7 +505,7 @@ const SCENES = [
     </div></div>` },
   ...(C.photos.length ? [{ id: "moments", label: "لحظاتنا", html: `
     <p class="eyebrow reveal">لحظاتنا</p>
-    <p class="sub reveal d2">صفحات من حكايتنا</p>
+    <p class="sub reveal d2">لحظات من رحلتنا</p>
     <button class="envelope" id="envelope" type="button" aria-label="فتح معرض الصور">
       <span class="back"></span><span class="flap"></span>
       ${C.photos.slice(0, 3).map(p => `<span class="photo"><div style="${photoBg(p)}"></div></span>`).join("")}
@@ -510,10 +515,10 @@ const SCENES = [
   { id: "ever-after", label: "الختام", html: `
     <div class="monogram reveal"><svg viewBox="0 0 150 150" aria-hidden="true"><g class="wreath" fill="currentColor"></g></svg><b>${mono}</b></div>
     <div class="closing">
-      <p class="ever reveal d2">…وعاشا في سعادة وهناء إلى الأبد</p>
+      <p class="verse reveal d2">﴿ رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ ﴾<span class="verse-ref">سورة الفرقان، الآية ٧٤</span></p>
       <h2 class="reveal d2">${esc(C.groom)} و ${esc(C.bride)}</h2>
       <div class="rule"><span>✦</span></div>
-      <p class="reveal d2">حضوركم يُكمل حكايتنا، وننتظركم لنحتفل معاً.</p>
+      <p class="reveal d2">حضوركم يُتمّ فرحتنا، وننتظركم لنحتفل معاً.</p>
       <p class="reveal d2" style="font-style:normal;font-family:var(--f-caps);letter-spacing:.22em;font-size:.7rem;text-transform:uppercase">${esc(D.weekday)} · ${esc(D.day)} ${esc(D.month)} · ${esc(D.time)}</p>
       <a class="btn-line reveal d2" id="calLink" target="_blank" rel="noopener" href="#">أضف إلى التقويم</a>
     </div>` }
