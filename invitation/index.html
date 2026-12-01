@@ -127,7 +127,7 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
 .dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--gold) 45%, transparent); transition: width .35s, background .35s; }
 .dots button[aria-current="step"] { width: 24px; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi), var(--gold-lo)); box-shadow: 0 0 8px rgba(255,230,160,.6); }
 .scenes { position: relative; flex: 1; width: 100%; max-width: 440px; min-height: 0; }
-.scene { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; align-items: center; padding: 38px 22px 18px; box-sizing: border-box; text-align: center; scrollbar-width: none; }
+.scene { cursor: pointer; -webkit-tap-highlight-color: transparent; position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; align-items: center; padding: 38px 22px 18px; box-sizing: border-box; text-align: center; scrollbar-width: none; }
 .scene::-webkit-scrollbar { display: none; }
 .eyebrow { font-family: var(--f-deco); font-size: .8rem; letter-spacing: .22em; color: var(--gold-hi); display: flex; align-items: center; justify-content: center; gap: .7em; margin: 0; text-shadow: 0 0 10px rgba(255,220,150,.35); }
 .eyebrow::before, .eyebrow::after { content: "✦"; font-size: .6em; color: var(--gold); }
@@ -320,7 +320,7 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
     </svg>
     <div class="seal"><b class="mono"></b></div>
   </button>
-  <div class="hint">Tap the ribbon to open<small>Turn your sound on for the music</small></div>
+  <div class="hint">Tap the ribbon to open<small>Music will play, so turn your sound up</small></div>
 </section>
 
 <div class="gallery" id="gallery" hidden role="dialog" aria-label="Our moments">
@@ -417,7 +417,8 @@ const SCENES = [
       <div class="rule"><span>✦</span></div>
       <div class="venue-name">${esc(C.venue.name)}</div>
       <div class="k-small">${esc(C.venue.area)}</div>
-    </div></div>` },
+    </div></div>
+    <div class="tap reveal d2" style="margin-top:22px">Tap or swipe to turn the page</div>` },
   { id: "countdown", label: "Countdown", html: `
     <p class="eyebrow reveal">The countdown</p>
     <div class="icon reveal d2">${ICON.clock}</div>
@@ -475,7 +476,7 @@ const SCENES = [
 ];
 
 const scenesEl = $("#scenes"), dotsEl = $("#dots");
-scenesEl.innerHTML = SCENES.map((s, i) => `<section class="scene" aria-label="${s.label}" ${i ? "hidden" : ""}>${s.html}</section>`).join("");
+scenesEl.innerHTML = SCENES.map((s, i) => `<section class="scene" aria-label="${s.label}" hidden>${s.html}</section>`).join("");
 dotsEl.innerHTML = SCENES.map((s, i) => `<button type="button" aria-label="${s.label}" data-i="${i}"></button>`).join("");
 
 /* Clock ticks + crown wreath */
@@ -514,6 +515,13 @@ $("#prev").onclick = () => go(idx - 1);
 $("#next").onclick = () => go(idx + 1);
 dotsEl.onclick = e => { const b = e.target.closest("button"); if (b) go(+b.dataset.i); };
 let tx = null, ty = null;
+scenesEl.addEventListener("click", e => {
+  if (!started || busy) return;
+  if (e.target.closest("a, button, input, textarea, label, form, .envelope")) return;
+  if (getSelection && String(getSelection()).length) return;
+  const r = scenesEl.getBoundingClientRect();
+  go(idx + (e.clientX - r.left < r.width * .28 ? -1 : 1));
+});
 scenesEl.addEventListener("touchstart", e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
 scenesEl.addEventListener("touchend", e => {
   if (tx === null) return;
@@ -535,7 +543,7 @@ function openInvite() {
   burst(r.left + r.width / 2, r.top + r.height * .45, 90);
   $("#intro").classList.add("open", "gone");
   $("#stage").removeAttribute("aria-hidden");
-  setTimeout(() => scenesEl.children[0].classList.add("enter"), reduced ? 0 : 1600);
+  setTimeout(() => { const first = scenesEl.children[0]; first.classList.add("enter"); first.hidden = false; }, reduced ? 0 : 1000);
 }
 $("#bow").onclick = openInvite;
 $("#intro").addEventListener("click", e => { if (!e.target.closest(".bow-wrap")) openInvite(); });
@@ -642,8 +650,7 @@ if (!reduced) requestAnimationFrame(frame); else frame(0);
 
 /* ===== Music: an original music-box waltz, synthesised in the browser ===== */
 const music = (() => {
-  let ctx, master, playing = false, timer, nextBar = 0, bar = 0, audioEl = null;
-  const BEAT = 0.62; // seconds per beat, 3/4 time
+  const BEAT = 0.62, BAR = 3 * BEAT; // seconds per beat, 3/4 time
   const m = n => 440 * Math.pow(2, (n - 69) / 12);
   // Melody in D major: [midi, beats] per bar (0 = rest)
   const MEL = [
@@ -655,57 +662,98 @@ const music = (() => {
   // Chords per bar: bass root + two upper tones
   const CH = [[50,57,62],[47,54,59],[43,59,62],[45,57,61],[50,57,62],[42,57,61],[43,59,62],[45,55,61],
               [47,54,59],[43,59,62],[50,57,62],[45,57,61],[43,59,62],[45,57,61],[50,57,62],[50,57,62]];
-  function bell(f, t, vol, len) {
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
-    g.connect(master);
+  const LOOP = MEL.length * BAR;
+
+  function bell(ac, out, f, t, vol, len) {
+    const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+    g.connect(out);
     [[1, 1], [2, .28], [4.2, .12], [6.8, .04]].forEach(([mul, amp]) => {
-      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = "sine"; o.frequency.value = f * mul; og.gain.value = amp;
+      if (f * mul > ac.sampleRate / 2.2) return;
+      const o = ac.createOscillator(), og = ac.createGain(); o.type = "sine"; o.frequency.value = f * mul; og.gain.value = amp;
       o.connect(og).connect(g); o.start(t); o.stop(t + len + .05);
     });
   }
-  function scheduleBar(t, b) {
+  function scheduleBar(ac, out, t, b) {
     let beat = 0;
-    for (const [n, d] of MEL[b]) { if (n) bell(m(n), t + beat * BEAT, .22, 2.2); beat += d; }
+    for (const [n, d] of MEL[b]) { if (n) bell(ac, out, m(n), t + beat * BEAT, .22, 2.2); beat += d; }
     const [r, a, c] = CH[b];
-    bell(m(r), t, .16, 2.6);
-    bell(m(a), t + BEAT, .07, 1.4); bell(m(c), t + BEAT, .06, 1.4);
-    bell(m(a), t + 2 * BEAT, .07, 1.4); bell(m(c), t + 2 * BEAT, .06, 1.4);
-    if (b === 15) [74, 78, 81, 86].forEach((n, i) => bell(m(n + 12), t + i * BEAT * .5, .06, 1.8)); // sparkle before the loop
+    bell(ac, out, m(r), t, .16, 2.6);
+    for (const k of [1, 2]) { bell(ac, out, m(a), t + k * BEAT, .07, 1.4); bell(ac, out, m(c), t + k * BEAT, .06, 1.4); }
+    if (b === 15) [74, 78, 81, 86].forEach((n, i) => bell(ac, out, m(n + 12), t + i * BEAT * .5, .06, 1.8));
   }
-  function pump() { while (nextBar < ctx.currentTime + 1.5) { scheduleBar(nextBar, bar); nextBar += 3 * BEAT; bar = (bar + 1) % MEL.length; } }
-  function build() {
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
-    master = ctx.createGain(); master.gain.value = 0.0001;
-    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5200;
-    const len = ctx.sampleRate * 2.6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  // Soft lowpass + small hall reverb. Returns the node notes connect to.
+  function chain(ac, gainValue) {
+    const master = ac.createGain(); master.gain.value = gainValue;
+    const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5200;
+    const len = Math.floor(ac.sampleRate * 2.6), ir = ac.createBuffer(2, len, ac.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
-    const verb = ctx.createConvolver(); verb.buffer = ir; const wet = ctx.createGain(); wet.gain.value = .35;
-    master.connect(lp); lp.connect(ctx.destination); lp.connect(verb).connect(wet).connect(ctx.destination);
+    const verb = ac.createConvolver(); verb.buffer = ir; const wet = ac.createGain(); wet.gain.value = .35;
+    master.connect(lp); lp.connect(ac.destination); lp.connect(verb).connect(wet).connect(ac.destination);
+    return master;
   }
+
+  // 1) Pre-render the whole waltz into a WAV while the page loads, so the tap can
+  //    play it like a normal song (works with the iPhone silent switch, no delay).
+  let trackEl = null;
+  async function prerender() {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC || C.musicFile) return;
+    const sr = 32000, tail = 3, total = Math.ceil((LOOP + tail) * sr);
+    const oac = new OAC(1, total, sr), out = chain(oac, .9);
+    for (let b = 0; b < MEL.length; b++) scheduleBar(oac, out, b * BAR, b);
+    const buf = await oac.startRendering();
+    const d = buf.getChannelData(0), n = Math.round(LOOP * sr), pcm = new Float32Array(n);
+    pcm.set(d.subarray(0, n));
+    for (let i = n; i < d.length; i++) pcm[i - n] += d[i];       // fold the reverb tail into the start for a seamless loop
+    let peak = 0; for (const v of pcm) peak = Math.max(peak, Math.abs(v));
+    const gain = peak > 0 ? .85 / peak : 1;
+    const bytes = new DataView(new ArrayBuffer(44 + n * 2)), w = (o, s) => [...s].forEach((ch, i) => bytes.setUint8(o + i, ch.charCodeAt(0)));
+    w(0, "RIFF"); bytes.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); bytes.setUint32(16, 16, true); bytes.setUint16(20, 1, true); bytes.setUint16(22, 1, true);
+    bytes.setUint32(24, sr, true); bytes.setUint32(28, sr * 2, true); bytes.setUint16(32, 2, true); bytes.setUint16(34, 16, true); w(36, "data"); bytes.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) bytes.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i] * gain)) * 32767, true);
+    const el = new Audio(); el.loop = true; el.preload = "auto"; el.volume = .8;
+    el.src = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+    trackEl = el;
+  }
+  prerender().catch(() => {});
+
+  // 2) Fallback: play the waltz live with Web Audio.
+  let ctx, master, timer, nextBar = 0, bar = 0;
+  function pump() { while (nextBar < ctx.currentTime + 1.5) { scheduleBar(ctx, master, nextBar, bar); nextBar += BAR; bar = (bar + 1) % MEL.length; } }
+  function playLive() {
+    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = chain(ctx, .0001); }
+    ctx.resume();
+    master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(.9, ctx.currentTime, .4);
+    nextBar = Math.max(nextBar, ctx.currentTime + .1); pump(); clearInterval(timer); timer = setInterval(pump, 300);
+  }
+  function stopLive() {
+    if (!ctx) return; clearInterval(timer); master.gain.setTargetAtTime(.0001, ctx.currentTime, .15);
+    setTimeout(() => { if (!playing) ctx.suspend(); }, 700);
+  }
+
+  let playing = false, mode = null, fileEl = null;
   const btn = $("#music");
   function ui(on) { btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on); btn.setAttribute("aria-label", on ? "Pause music" : "Play music"); }
+  // Must be called directly inside a tap/click so phones allow sound.
   function play() {
     if (playing) return; playing = true; ui(true);
-    if (C.musicFile) {
-      audioEl = audioEl || Object.assign(new Audio(C.musicFile), { loop: true, volume: .6 });
-      audioEl.play().catch(() => { playing = false; ui(false); });
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    const el = C.musicFile ? (fileEl = fileEl || Object.assign(new Audio(C.musicFile), { loop: true, volume: .7 })) : trackEl;
+    if (el) {
+      mode = "track";
+      const p = el.play();
+      if (p && p.catch) p.catch(() => { if (C.musicFile) { playing = false; ui(false); } else { mode = "live"; try { playLive(); } catch (e) { playing = false; ui(false); } } });
       return;
     }
-    try {
-      if (!ctx) build();
-      ctx.resume();
-      master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(.9, ctx.currentTime, .4);
-      nextBar = Math.max(nextBar, ctx.currentTime + .1); pump(); timer = setInterval(pump, 300);
-    } catch (e) { playing = false; ui(false); }
+    mode = "live";
+    try { playLive(); } catch (e) { playing = false; ui(false); }
   }
   function pause() {
     if (!playing) return; playing = false; ui(false);
-    if (audioEl) { audioEl.pause(); return; }
-    clearInterval(timer); master.gain.setTargetAtTime(.0001, ctx.currentTime, .15);
-    setTimeout(() => { if (!playing) ctx.suspend(); }, 700);
+    if (mode === "track") (C.musicFile ? fileEl : trackEl)?.pause(); else stopLive();
   }
   btn.onclick = () => playing ? pause() : play();
   document.addEventListener("visibilitychange", () => { if (document.hidden && playing) { pause(); btn.dataset.resume = "1"; } else if (!document.hidden && btn.dataset.resume) { delete btn.dataset.resume; play(); } });
-  return { play, pause };
+  return { play, pause, get mode() { return mode; }, get ready() { return !!trackEl; } };
 })();
 </script>
